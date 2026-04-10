@@ -1,0 +1,15 @@
+node_modules/
+.git/
+android/
+ios/
+.expo/
+dist/
+build/
+*.log
+*.jks
+*.p12
+*.mobileprovision
+tsc_output*.txt
+EAS_BUILD_TODO.md
+ROADMAP.md
+README.md

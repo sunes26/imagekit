@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "455106954735",
+    "project_id": "imagekit-fd3ff",
+    "storage_bucket": "imagekit-fd3ff.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:455106954735:android:167481372ed1ec3d95e21a",
+        "android_client_info": {
+          "package_name": "com.oceancode.imagekitapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "455106954735-5o9qgbbfteb5fm1copedegqrkc8nq8km.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXm5WGcvhGcg9de5BYvajXWuRudP9s8_8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "455106954735-5o9qgbbfteb5fm1copedegqrkc8nq8km.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
