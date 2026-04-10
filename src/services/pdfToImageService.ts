@@ -5,7 +5,6 @@
  * EAS Build:  react-native-pdf-thumbnail
  */
 
-import Constants from 'expo-constants';
 
 export type PdfOutputFormat = 'JPG' | 'PNG';
 export type PdfPageRange = 'all' | number[];
@@ -46,39 +45,7 @@ const unsupportedService: PdfToImageService = {
   },
 };
 
-// ─── EAS Build 구현 (react-native-pdf-thumbnail) ─────────────────────────
-
-import PdfThumbnail from 'react-native-pdf-thumbnail';
-
-const nativePdfService: PdfToImageService = {
-  isSupported: () => true,
-
-  async extract(pdfUri, options) {
-    const { pageRange, onProgress } = options;
-
-    // 전체 페이지 생성
-    const allPages = await PdfThumbnail.generateAllPages(pdfUri);
-    const pageCount = allPages.length;
-
-    const pages =
-      pageRange === 'all'
-        ? allPages
-        : pageRange.map((i) => allPages[i]).filter(Boolean);
-
-    const uris: string[] = [];
-    for (let i = 0; i < pages.length; i++) {
-      uris.push(pages[i].uri);
-      onProgress?.(i + 1, pages.length);
-    }
-
-    return { uris, pageCount };
-  },
-};
-
 // ─── Factory ──────────────────────────────────────────────────────────────
+// react-native-pdf-thumbnail 패키지 Kotlin 호환성 문제로 현재 비활성화 상태입니다.
 
-const isExpoGo = Constants.executionEnvironment === 'storeClient';
-
-export const pdfToImageService: PdfToImageService = isExpoGo
-  ? unsupportedService
-  : nativePdfService;
+export const pdfToImageService: PdfToImageService = unsupportedService;
