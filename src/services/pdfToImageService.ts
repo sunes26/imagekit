@@ -2,9 +2,10 @@
  * PDF → 이미지 추출 서비스 — 추상화 레이어
  *
  * Expo Go:    UnsupportedError (네이티브 PDF 렌더러 필요)
- * EAS Build:  react-native-pdf-thumbnail
+ * EAS Build:  react-native-pdf-page-image
  */
 
+import Constants from 'expo-constants';
 
 export type PdfOutputFormat = 'JPG' | 'PNG';
 export type PdfPageRange = 'all' | number[];
@@ -45,7 +46,40 @@ const unsupportedService: PdfToImageService = {
   },
 };
 
-// ─── Factory ──────────────────────────────────────────────────────────────
-// react-native-pdf-thumbnail 패키지 Kotlin 호환성 문제로 현재 비활성화 상태입니다.
+// ─── EAS Build 구현 (react-native-pdf-page-image) ────────────────────────
 
-export const pdfToImageService: PdfToImageService = unsupportedService;
+import PdfPageImage from 'react-native-pdf-page-image';
+
+const nativePdfService: PdfToImageService = {
+  isSupported: () => true,
+
+  async extract(pdfUri, options) {
+    const { pageRange, onProgress } = options;
+
+    // 전체 페이지 생성
+    const allPages: Array<{ uri: string; width: number; height: number }> =
+      await PdfPageImage.generateAllPages(pdfUri);
+    const pageCount = allPages.length;
+
+    const pages =
+      pageRange === 'all'
+        ? allPages
+        : pageRange.map((i) => allPages[i]).filter(Boolean);
+
+    const uris: string[] = [];
+    for (let i = 0; i < pages.length; i++) {
+      uris.push(pages[i].uri);
+      onProgress?.(i + 1, pages.length);
+    }
+
+    return { uris, pageCount };
+  },
+};
+
+// ─── Factory ──────────────────────────────────────────────────────────────
+
+const isExpoGo = Constants.executionEnvironment === 'storeClient';
+
+export const pdfToImageService: PdfToImageService = isExpoGo
+  ? unsupportedService
+  : nativePdfService;
