@@ -41,7 +41,8 @@
         }
       ],
       "@react-native-firebase/app",
-      "@react-native-firebase/crashlytics"
+      "@react-native-firebase/crashlytics",
+      "./plugins/withMlKitManifestFix"
     ],
     "extra": {
       "eas": {
