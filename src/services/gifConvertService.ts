@@ -5,8 +5,6 @@
  * EAS Build:  ffmpeg-kit-react-native
  */
 
-import Constants from 'expo-constants';
-import * as FileSystem from 'expo-file-system';
 
 export type GifConvertDirection = 'gif-to-mp4' | 'mp4-to-gif';
 export type GifConvertQuality = 'low' | 'medium' | 'high';
@@ -47,55 +45,7 @@ const unsupportedService: GifConvertService = {
   },
 };
 
-// ─── EAS Build 구현 (ffmpeg-kit-react-native) ─────────────────────────────
-
-import { FFmpegKit, ReturnCode } from 'ffmpeg-kit-react-native';
-
-const QUALITY_CRF: Record<GifConvertQuality, number> = {
-  low: 28,
-  medium: 23,
-  high: 18,
-};
-
-const ffmpegService: GifConvertService = {
-  isSupported: () => true,
-
-  async convert(inputUri, options) {
-    const { direction, fps, quality, onProgress } = options;
-    const crf = QUALITY_CRF[quality];
-    const ext = direction === 'gif-to-mp4' ? 'mp4' : 'gif';
-    const output = `${FileSystem.cacheDirectory}converted_${Date.now()}.${ext}`;
-
-    let cmd: string;
-    if (direction === 'gif-to-mp4') {
-      cmd = `-i "${inputUri}" -movflags faststart -pix_fmt yuv420p -r ${fps} -crf ${crf} "${output}"`;
-    } else {
-      cmd = [
-        `-i "${inputUri}"`,
-        `-vf "fps=${fps},scale=580:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"`,
-        `-loop 0 "${output}"`,
-      ].join(' ');
-    }
-
-    onProgress?.('변환 중...');
-    const session = await FFmpegKit.execute(cmd);
-    const code = await session.getReturnCode();
-
-    if (!ReturnCode.isSuccess(code)) {
-      const log = await session.getOutput();
-      throw new Error(`FFmpeg 오류: ${log}`);
-    }
-
-    const info = await FileSystem.getInfoAsync(output);
-    const size = info.exists ? (info as { size?: number }).size ?? 0 : 0;
-    return { uri: output, size };
-  },
-};
-
 // ─── Factory ──────────────────────────────────────────────────────────────
+// ffmpeg-kit-react-native 패키지가 deprecated되어 현재 비활성화 상태입니다.
 
-const isExpoGo = Constants.executionEnvironment === 'storeClient';
-
-export const gifConvertService: GifConvertService = isExpoGo
-  ? unsupportedService
-  : ffmpegService;
+export const gifConvertService: GifConvertService = unsupportedService;
