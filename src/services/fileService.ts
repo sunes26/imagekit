@@ -2,7 +2,6 @@ import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { File as ExpoFile, Paths } from 'expo-file-system';
-import { Share, Platform } from 'react-native';
 
 export interface PickedImage {
   uri: string;
@@ -167,17 +166,72 @@ export async function deleteFile(uri: string): Promise<void> {
 
 /**
  * Share a file via the system share sheet.
+ *
+ * Always uses expo-sharing so that Android FileProvider wraps the sandbox
+ * `file:///data/user/0/<pkg>/cache/...` URI into a `content://` URI with
+ * temporary read permissions. React Native's built-in `Share.share({ message })`
+ * only shares the URI as plain text, which the receiving app cannot open.
+ *
+ * @param uri       Local file URI (typically `file:///data/user/0/.../cache/...`)
+ * @param mimeType  Optional MIME type hint (e.g. 'image/png', 'image/gif', 'video/mp4').
+ *                  When omitted, it is inferred from the file extension.
  */
-export async function shareFile(uri: string): Promise<void> {
-  if (Platform.OS === 'ios') {
-    await Share.share({ url: uri });
-  } else {
-    // On Android, expo-file-system content URIs work with Share
-    await Share.share({
-      message: uri,
-      title: '이미지 공유',
-    });
+export async function shareFile(uri: string, mimeType?: string): Promise<void> {
+  const canShare = await Sharing.isAvailableAsync();
+  if (!canShare) {
+    throw new Error('이 기기에서는 공유 기능이 지원되지 않습니다.');
   }
+
+  const resolvedMime = mimeType ?? inferMimeType(uri);
+
+  await Sharing.shareAsync(uri, {
+    mimeType: resolvedMime,
+    dialogTitle: '공유',
+    UTI: mimeTypeToUTI(resolvedMime),
+  });
+}
+
+// ── MIME helpers ─────────────────────────────────────────────
+
+const MIME_BY_EXT: Record<string, string> = {
+  png:  'image/png',
+  jpg:  'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif:  'image/gif',
+  bmp:  'image/bmp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  mp4:  'video/mp4',
+  mov:  'video/quicktime',
+  webm: 'video/webm',
+  pdf:  'application/pdf',
+};
+
+const UTI_BY_MIME: Record<string, string> = {
+  'image/png':       'public.png',
+  'image/jpeg':      'public.jpeg',
+  'image/webp':      'org.webmproject.webp',
+  'image/gif':       'com.compuserve.gif',
+  'image/bmp':       'com.microsoft.bmp',
+  'image/heic':      'public.heic',
+  'image/heif':      'public.heif',
+  'video/mp4':       'public.mpeg-4',
+  'video/quicktime': 'com.apple.quicktime-movie',
+  'video/webm':      'org.webmproject.webm',
+  'application/pdf': 'com.adobe.pdf',
+};
+
+function inferMimeType(uri: string): string {
+  const cleaned = uri.split('?')[0] ?? uri;
+  const dot = cleaned.lastIndexOf('.');
+  if (dot < 0) return 'application/octet-stream';
+  const ext = cleaned.slice(dot + 1).toLowerCase();
+  return MIME_BY_EXT[ext] ?? 'application/octet-stream';
+}
+
+function mimeTypeToUTI(mimeType: string): string {
+  return UTI_BY_MIME[mimeType] ?? 'public.data';
 }
 
 // ── Helpers ──────────────────────────────────────────────────

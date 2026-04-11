@@ -14,7 +14,9 @@ class GifToMp4Converter(
 ) {
 
   fun convert(inputPath: String, outputPath: String, quality: String) {
-    val gifFile = File(inputPath)
+    val localInput  = inputPath.toLocalFilePath()
+    val localOutput = outputPath.toLocalFilePath()
+    val gifFile = File(localInput)
     val gif = GifDrawable(gifFile)
 
     val frameCount = gif.numberOfFrames
@@ -44,7 +46,7 @@ class GifToMp4Converter(
     }
 
     val codec  = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-    val muxer  = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    val muxer  = MediaMuxer(localOutput, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     var trackIndex = -1
     var muxerStarted = false
 

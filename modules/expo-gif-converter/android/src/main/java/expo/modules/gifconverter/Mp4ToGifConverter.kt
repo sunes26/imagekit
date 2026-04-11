@@ -22,8 +22,11 @@ class Mp4ToGifConverter(
     targetWidth: Int?,
     quality: String
   ) {
+    val localInput  = inputPath.toLocalFilePath()
+    val localOutput = outputPath.toLocalFilePath()
+
     val retriever = MediaMetadataRetriever()
-    retriever.setDataSource(inputPath)
+    retriever.setDataSource(localInput)
 
     val durationMs = retriever
       .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
@@ -49,7 +52,7 @@ class Mp4ToGifConverter(
     val quantizer = if (quality == "high") KMeansQuantizer.INSTANCE else MedianCutQuantizer.INSTANCE
     val ditherer  = if (quality == "low")  NearestColorDitherer.INSTANCE else FloydSteinbergDitherer.INSTANCE
 
-    FileOutputStream(outputPath).use { fos ->
+    FileOutputStream(localOutput).use { fos ->
       val encoder = GifEncoder(fos, outWidth, outHeight, 0) // 0 = 무한 반복
 
       for ((idx, tsMs) in timestamps.withIndex()) {
