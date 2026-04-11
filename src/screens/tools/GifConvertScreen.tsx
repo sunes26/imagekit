@@ -46,6 +46,7 @@ export const GifConvertScreen: React.FC = () => {
   const [fps, setFps] = useState<FPS>(15);
   const [fileSize, setFileSize] = useState<number>(0);
   const [isConverting, setIsConverting] = useState(false);
+  const [progressText, setProgressText] = useState<string>('');
   const [resultUri, setResultUri] = useState<string | null>(null);
   const [resultSize, setResultSize] = useState<number>(0);
 
@@ -65,6 +66,7 @@ export const GifConvertScreen: React.FC = () => {
     }
 
     setIsConverting(true);
+    setProgressText('변환 준비 중...');
     setResultUri(null);
 
     try {
@@ -72,7 +74,7 @@ export const GifConvertScreen: React.FC = () => {
         direction,
         fps,
         quality,
-        onProgress: () => {},
+        onProgress: (step) => setProgressText(step),
       });
       setResultUri(result.uri);
       setResultSize(result.size);
@@ -85,6 +87,7 @@ export const GifConvertScreen: React.FC = () => {
       }
     } finally {
       setIsConverting(false);
+      setProgressText('');
     }
   }, [image, direction, fps, quality, showInfo, showError]);
 
@@ -231,11 +234,11 @@ export const GifConvertScreen: React.FC = () => {
 
         {/* EAS Build 필요 안내 */}
         {!gifConvertService.isSupported() && (
-          <Card style={[styles.noticeCard, { borderColor: colors.warning }]}>
+          <Card style={StyleSheet.flatten([styles.noticeCard, { borderColor: colors.warning }])}>
             <View style={styles.infoRow}>
               <Ionicons name="construct-outline" size={18} color={colors.warning} />
               <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-                GIF ↔ MP4 변환은 앱 정식 빌드(EAS Build) 이후 활성화됩니다.
+                GIF ↔ MP4 변환 기능은 현재 준비 중입니다. 빠른 시일 내에 지원 예정입니다.
               </Text>
             </View>
           </Card>
@@ -255,6 +258,11 @@ export const GifConvertScreen: React.FC = () => {
             </View>
           </Card>
         )}
+
+        {/* 변환 진행률 */}
+        {isConverting && progressText ? (
+          <Text style={[styles.progressText, { color: colors.textSecondary }]}>{progressText}</Text>
+        ) : null}
 
         {/* CTA */}
         <GradientButton
@@ -346,6 +354,11 @@ const styles = StyleSheet.create({
   resultSub: { fontSize: fontSize.caption },
 
   cta: { marginBottom: spacing.lg },
+  progressText: {
+    textAlign: 'center',
+    fontSize: fontSize.bodySmall,
+    marginBottom: spacing.sm,
+  },
 
   ad: {
     height: 50,

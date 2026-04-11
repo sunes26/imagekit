@@ -24,7 +24,7 @@ export interface AppUser {
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
-  provider: 'email' | 'google' | 'anonymous';
+  provider: 'email' | 'google' | 'anonymous' | 'apple';
 }
 
 // ─── 헬퍼 ─────────────────────────────────────────────────────────────────

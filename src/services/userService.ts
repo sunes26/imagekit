@@ -34,6 +34,7 @@ export interface UserDocument {
 // ─── 내부 헬퍼 ────────────────────────────────────────────────────────────
 
 function userRef(uid: string) {
+  if (!firestore) throw new Error('Firestore가 초기화되지 않았습니다.');
   return doc(firestore, 'users', uid);
 }
 

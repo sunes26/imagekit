@@ -1,0 +1,11 @@
+{
+  "name": "expo-gif-converter",
+  "version": "1.0.0",
+  "description": "GIF ↔ MP4 native converter for Expo (Android + iOS)",
+  "main": "src/index.ts",
+  "source": "src/index.ts",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}

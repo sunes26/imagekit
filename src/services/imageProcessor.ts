@@ -1,6 +1,6 @@
 import { manipulateAsync, SaveFormat, FlipType } from 'expo-image-manipulator';
 import { File as ExpoFile } from 'expo-file-system';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import Constants from 'expo-constants';
 import { Skia } from '@shopify/react-native-skia';
 

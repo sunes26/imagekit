@@ -41,11 +41,11 @@ export const PremiumScreen: React.FC = () => {
   const { packages, isLoading, isPurchasing, purchase, restore } = usePurchase();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('lifetime');
 
-  const monthlyPkg = packages.find((p) => p.type === 'monthly');
-  const lifetimePkg = packages.find((p) => p.type === 'lifetime');
+  const monthlyPkg = packages.find((p) => p.plan === 'monthly');
+  const lifetimePkg = packages.find((p) => p.plan === 'lifetime');
 
   const handlePurchase = async () => {
-    const pkg = packages.find((p) => p.type === selectedPlan);
+    const pkg = packages.find((p) => p.plan === selectedPlan);
     if (!pkg) return;
 
     const result = await purchase(pkg.id);
@@ -123,7 +123,7 @@ export const PremiumScreen: React.FC = () => {
             >
               <Text style={[styles.planLabel, { color: colors.textSecondary }]}>월간</Text>
               <Text style={[styles.price, { color: colors.text }]}>
-                {monthlyPkg?.price ?? '₩2,900'}
+                {monthlyPkg?.priceString ?? '₩2,900'}
                 <Text style={styles.priceSub}>/월</Text>
               </Text>
               <Text style={[styles.planNote, { color: colors.textDim }]}>언제든 해지</Text>
@@ -146,7 +146,7 @@ export const PremiumScreen: React.FC = () => {
               </View>
               <Text style={[styles.planLabel, { color: colors.textSecondary }]}>평생</Text>
               <Text style={[styles.price, { color: colors.text }]}>
-                {lifetimePkg?.price ?? '₩9,900'}
+                {lifetimePkg?.priceString ?? '₩9,900'}
               </Text>
               <Text style={[styles.planNote, { color: colors.textDim }]}>1회 결제</Text>
             </TouchableOpacity>

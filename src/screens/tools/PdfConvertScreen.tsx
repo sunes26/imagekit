@@ -408,7 +408,7 @@ export const PdfConvertScreen: React.FC = () => {
 
             {/* EAS Build 필요 안내 */}
             {!pdfToImageService.isSupported() && (
-              <Card style={[styles.noticeCard, { borderColor: colors.warning }]}>
+              <Card style={StyleSheet.flatten([styles.noticeCard, { borderColor: colors.warning }])}>
                 <View style={styles.noticeRow}>
                   <Ionicons name="construct-outline" size={18} color={colors.warning} />
                   <Text style={[styles.noticeText, { color: colors.textSecondary }]}>

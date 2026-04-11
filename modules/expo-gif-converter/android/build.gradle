@@ -1,0 +1,30 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'expo-module'
+
+android {
+  namespace "expo.modules.gifconverter"
+  compileSdkVersion safeExtGet("compileSdkVersion", 35)
+  defaultConfig {
+    minSdkVersion safeExtGet("minSdkVersion", 24)
+    targetSdkVersion safeExtGet("targetSdkVersion", 35)
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions {
+    jvmTarget = '17'
+  }
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+  implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:${safeExtGet('kotlinVersion', '2.1.0')}"
+
+  // GIF 디코딩: seekToFrameAndGet() 으로 합성된 Bitmap 동기 반환
+  implementation 'pl.droidsonroids.gif:android-gif-drawable:1.2.31'
+
+  // GIF 인코딩: Pure Java, 의존성 없음
+  implementation 'com.squareup:gifencoder:0.10.1'
+}
