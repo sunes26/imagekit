@@ -9,7 +9,7 @@
 
 import * as FileSystem from 'expo-file-system/legacy';
 import Constants from 'expo-constants';
-import { addProgressListener, gifToMp4, mp4ToGif, type GifConvertProgressEvent } from 'expo-gif-converter';
+import { addProgressListener, gifToMp4, mp4ToGif, isNativeModuleAvailable, type GifConvertProgressEvent } from 'expo-gif-converter';
 
 export type GifConvertDirection = 'gif-to-mp4' | 'mp4-to-gif';
 export type GifConvertQuality = 'low' | 'medium' | 'high';
@@ -50,7 +50,7 @@ const unsupportedService: GifConvertService = {
 // ─── EAS Build 네이티브 구현 ─────────────────────────────────────────────
 
 const nativeGifService: GifConvertService = {
-  isSupported: () => true,
+  isSupported: () => isNativeModuleAvailable(),
 
   async convert(inputUri, options) {
     const { direction, fps, quality, onProgress } = options;

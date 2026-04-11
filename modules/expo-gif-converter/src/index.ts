@@ -2,6 +2,7 @@ export {
   gifToMp4,
   mp4ToGif,
   addProgressListener,
+  isNativeModuleAvailable,
 } from './ExpoGifConverterModule';
 
 export type {
