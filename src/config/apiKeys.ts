@@ -35,3 +35,10 @@ export const REVENUECAT_ANDROID_KEY: string =
   (process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY as string | undefined) ?? '';
 export const REVENUECAT_IOS_KEY: string =
   (process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY as string | undefined) ?? '';
+
+// ─── AdMob Ad Unit IDs ───────────────────────────────────────────────────────
+// .env에서 설정: EXPO_PUBLIC_ADMOB_BANNER_ID, EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID
+export const ADMOB_BANNER_ID: string =
+  (process.env.EXPO_PUBLIC_ADMOB_BANNER_ID as string | undefined) ?? '';
+export const ADMOB_INTERSTITIAL_ID: string =
+  (process.env.EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID as string | undefined) ?? '';

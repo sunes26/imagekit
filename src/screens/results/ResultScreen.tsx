@@ -37,7 +37,10 @@ export const ResultScreen: React.FC = () => {
   const inputSize = route.params?.inputSize ?? 0;
   const outputSize = route.params?.outputSize ?? 0;
   const outputFormat = route.params?.outputFormat ?? '';
-  const fileName = route.params?.fileName ?? '처리된 이미지';
+  const fileName = route.params?.fileName ?? '처리된 파일';
+  const mediaType = route.params?.mediaType ?? 'image';
+  const isVideo = mediaType === 'video';
+  const mediaNoun = isVideo ? '동영상' : '이미지';
 
   const [showAd, setShowAd] = useState(!isPremium);
   const [countdown, setCountdown] = useState(3);
@@ -52,7 +55,7 @@ export const ResultScreen: React.FC = () => {
 
   const handleSaveToGallery = useCallback(async () => {
     if (!outputUri) {
-      showError('오류', '저장할 이미지가 없습니다.');
+      showError('오류', `저장할 ${mediaNoun}이 없습니다.`);
       return;
     }
 
@@ -67,7 +70,7 @@ export const ResultScreen: React.FC = () => {
       const result = await saveToGallery(outputUri);
       // sharing 폴백은 share sheet 자체가 UX를 처리하므로 별도 alert 불필요
       if (result.method === 'gallery') {
-        showSuccess('저장 완료', '이미지가 갤러리에 저장되었습니다.');
+        showSuccess('저장 완료', `${mediaNoun}이 갤러리에 저장되었습니다.`);
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : '저장에 실패했습니다.';
@@ -75,7 +78,7 @@ export const ResultScreen: React.FC = () => {
     } finally {
       setIsSaving(false);
     }
-  }, [outputUri, isPremium, navigation]);
+  }, [outputUri, mediaNoun, showError, showSuccess, showWarning]);
 
   const handleShare = useCallback(async () => {
     if (!outputUri) return;
@@ -108,9 +111,21 @@ export const ResultScreen: React.FC = () => {
       </View>
 
       <View style={styles.body}>
-        {/* Success icon or image preview */}
+        {/* Success icon or media preview */}
         <View style={styles.iconWrap}>
-          {outputUri ? (
+          {outputUri && isVideo ? (
+            <View
+              style={[
+                styles.videoPreview,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.playCircle, { backgroundColor: `${colors.accent}20` }]}>
+                <Ionicons name="play" size={44} color={colors.accent} />
+              </View>
+              <Text style={[styles.videoLabel, { color: colors.textDim }]}>동영상</Text>
+            </View>
+          ) : outputUri ? (
             <Image
               source={{ uri: outputUri }}
               style={styles.resultImage}
@@ -179,7 +194,7 @@ export const ResultScreen: React.FC = () => {
           icon={<Ionicons name="share-outline" size={18} color={colors.text} />}
         />
         <Button
-          title="다른 이미지 처리"
+          title={`다른 ${mediaNoun} 처리`}
           variant="ghost"
           onPress={handleGoHome}
           style={styles.homeBtn}
@@ -242,6 +257,26 @@ const styles = StyleSheet.create({
     width: 200,
     height: 200,
     borderRadius: borderRadius.md,
+  },
+  videoPreview: {
+    width: 200,
+    height: 200,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  playCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoLabel: {
+    fontSize: fontSize.bodySmall,
+    fontWeight: fontWeight.medium,
   },
 
   title: {

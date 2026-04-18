@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { purchaseService, type PurchasePackage } from '../services/purchaseService';
 import { useAppStore } from '../store/useAppStore';
+import { syncPremiumToFirestore } from '../services/userService';
 
 interface UsePurchaseResult {
   packages: PurchasePackage[];
@@ -12,6 +13,7 @@ interface UsePurchaseResult {
 
 export function usePurchase(): UsePurchaseResult {
   const setPremiumStatus = useAppStore((s) => s.setPremiumStatus);
+  const user = useAppStore((s) => s.user);
 
   const [packages, setPackages] = useState<PurchasePackage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,12 +40,15 @@ export function usePurchase(): UsePurchaseResult {
       if (result.success) {
         const status = await purchaseService.getCustomerStatus();
         setPremiumStatus(status.isActive, status.plan);
+        if (user?.uid) {
+          await syncPremiumToFirestore(user.uid, status.isActive, status.plan).catch(() => {});
+        }
       }
       return result;
     } finally {
       setIsPurchasing(false);
     }
-  }, [setPremiumStatus]);
+  }, [setPremiumStatus, user]);
 
   const restore = useCallback(async () => {
     setIsPurchasing(true);
@@ -52,12 +57,15 @@ export function usePurchase(): UsePurchaseResult {
       if (result.success && result.isActive) {
         const status = await purchaseService.getCustomerStatus();
         setPremiumStatus(status.isActive, status.plan);
+        if (user?.uid) {
+          await syncPremiumToFirestore(user.uid, status.isActive, status.plan).catch(() => {});
+        }
       }
       return { success: result.success, error: result.error };
     } finally {
       setIsPurchasing(false);
     }
-  }, [setPremiumStatus]);
+  }, [setPremiumStatus, user]);
 
   return { packages, isLoading, isPurchasing, purchase, restore };
 }

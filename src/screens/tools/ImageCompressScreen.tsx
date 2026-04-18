@@ -23,15 +23,19 @@ import { GradientButton } from '../../components/ui/GradientButton';
 import { BatchSelector } from '../../components/tools/BatchSelector';
 import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { formatFileSize } from '../../utils/formatting';
-import { getFileInfo, pickMultipleImages } from '../../services/fileService';
+import {
+  getFileInfo,
+  pickMultipleImages,
+  UnsupportedFileTypeError,
+} from '../../services/fileService';
 import { estimateCompressedSize } from '../../services/imageProcessor';
 import { checkPremiumAccess } from '../../utils/premiumGate';
 import { PremiumGateModal } from '../../components/ui/PremiumGateModal';
-import { ensureMediaPickerPermission } from '../../utils/permissions';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 
 export const ImageCompressScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { showInfo, showError, showWarning, showSuccess, hideModal, modalProps } = useModal();
+  const { showInfo, showError, showSuccess, hideModal, modalProps } = useModal();
   const navigation = useNavigation();
   const { pickImage, image, isLoading: isPicking, pickerModalProps, hidePickerModal } = useImagePicker();
   const { process, isProcessing } = useProcessing();
@@ -54,7 +58,7 @@ export const ImageCompressScreen: React.FC = () => {
   const savedPct = fileSize > 0 ? Math.round((savedBytes / fileSize) * 100) : 0;
 
   const handlePickImage = async () => {
-    const picked = await pickImage();
+    const picked = await pickImage({ mimeTypes: IMAGE_MIME_TYPES });
     if (picked) {
       const info = await getFileInfo(picked.uri);
       setFileSize(info.size);
@@ -105,18 +109,21 @@ export const ImageCompressScreen: React.FC = () => {
   }, [batchMode, isPremium]);
 
   const handleBatchAdd = useCallback(async () => {
-    const hasPermission = await ensureMediaPickerPermission();
-    if (!hasPermission) {
-      showWarning('권한 필요', '이미지를 선택하려면 미디어 라이브러리 접근 권한이 필요합니다.');
-      return;
+    try {
+      const picked = await pickMultipleImages({ mimeTypes: IMAGE_MIME_TYPES });
+      if (picked.length > 0) {
+        const newUris = picked.map((p) => p.uri);
+        setBatchImages((prev) => [...prev, ...newUris].slice(0, 20));
+      }
+    } catch (err: unknown) {
+      if (err instanceof UnsupportedFileTypeError) {
+        showError('지원하지 않는 파일', err.message);
+      } else {
+        const message = err instanceof Error ? err.message : '파일을 불러오는데 실패했습니다.';
+        showError('오류', message);
+      }
     }
-
-    const picked = await pickMultipleImages();
-    if (picked.length > 0) {
-      const newUris = picked.map((p) => p.uri);
-      setBatchImages((prev) => [...prev, ...newUris].slice(0, 20));
-    }
-  }, [showWarning]);
+  }, [showError]);
 
   const handleBatchRemove = useCallback((index: number) => {
     setBatchImages((prev) => prev.filter((_, i) => i !== index));

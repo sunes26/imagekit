@@ -13,7 +13,10 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
   GoogleAuthProvider,
+  fetchSignInMethodsForEmail,
+  linkWithCredential,
   type User as FirebaseUser,
+  type AuthCredential,
 } from 'firebase/auth';
 import { firebaseAuth, isFirebaseConfigured } from '../config/firebase';
 
@@ -26,6 +29,25 @@ export interface AppUser {
   photoURL: string | null;
   provider: 'email' | 'google' | 'anonymous' | 'apple';
 }
+
+/**
+ * Result of a Google sign-in attempt.
+ *
+ * - `signed-in`: Normal success — the user is fully authenticated.
+ * - `link-required`: An account with the same email already exists using a
+ *   different provider (typically email/password). The caller must prompt
+ *   the user for the original credential (password) and then call
+ *   `linkPendingCredentialWithPassword` to merge the Google provider into
+ *   the existing account so the user ends up with a SINGLE Firebase UID.
+ */
+export type GoogleSignInOutcome =
+  | { kind: 'signed-in'; user: AppUser }
+  | {
+      kind: 'link-required';
+      email: string;
+      pendingCredential: AuthCredential;
+      existingMethods: readonly string[];
+    };
 
 // ─── 헬퍼 ─────────────────────────────────────────────────────────────────
 
@@ -74,13 +96,59 @@ export async function signUpWithEmail(
 
 // ─── Google 로그인 (expo-auth-session → Firebase Credential) ─────────────
 
+/**
+ * Sign in with a Google credential. If an account already exists for the
+ * Google account's email but uses a different provider (e.g. email/password),
+ * Firebase throws `auth/account-exists-with-different-credential`. In that
+ * case we return a `link-required` outcome so the UI can prompt the user for
+ * their existing password, and subsequently call
+ * `linkPendingCredentialWithPassword` to merge the Google provider into the
+ * existing account — ensuring a single Firebase UID per human user.
+ */
 export async function signInWithGoogleCredential(
   idToken: string | null,
   accessToken: string | null,
-): Promise<AppUser> {
+): Promise<GoogleSignInOutcome> {
   const credential = GoogleAuthProvider.credential(idToken, accessToken);
-  const result = await signInWithCredential(firebaseAuth, credential);
-  return toAppUser(result.user);
+  try {
+    const result = await signInWithCredential(firebaseAuth, credential);
+    return { kind: 'signed-in', user: toAppUser(result.user) };
+  } catch (err: unknown) {
+    const error = err as { code?: string; customData?: { email?: string } };
+    if (error.code === 'auth/account-exists-with-different-credential') {
+      const email = error.customData?.email;
+      if (!email) throw err;
+
+      // Find out which provider(s) the existing account uses.
+      // `password` means the user originally signed up with email + password.
+      const existingMethods = await fetchSignInMethodsForEmail(firebaseAuth, email);
+      return {
+        kind: 'link-required',
+        email,
+        pendingCredential: credential,
+        existingMethods,
+      };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Complete the Google account-linking flow started by
+ * `signInWithGoogleCredential` when it returned `link-required`.
+ *
+ * Signs in with the user's existing email + password, then attaches the
+ * pending Google credential to that same user so future Google sign-ins
+ * authenticate into the same Firebase UID.
+ */
+export async function linkPendingCredentialWithPassword(
+  email: string,
+  password: string,
+  pendingCredential: AuthCredential,
+): Promise<AppUser> {
+  const userCred = await signInWithEmailAndPassword(firebaseAuth, email, password);
+  const linked = await linkWithCredential(userCred.user, pendingCredential);
+  return toAppUser(linked.user);
 }
 
 // ─── 공통 ─────────────────────────────────────────────────────────────────

@@ -169,7 +169,7 @@ export const PremiumGateModal: React.FC<PremiumGateModalProps> = ({
                     평생 이용권
                   </Text>
                   <Text style={[styles.priceValue, { color: colors.accent }]}>
-                    ₩9,900
+                    ₩29,900
                   </Text>
                 </View>
                 <Text style={[styles.priceNote, { color: '#64748B' }]}>

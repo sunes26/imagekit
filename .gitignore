@@ -40,3 +40,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Store assets & screenshots (not needed for building)
+assets/b64_*.txt
+assets/screenshot_*.png
+assets/ss_*.jpg
+assets/store-feature-graphic.png
+assets/store-icon-512.png
+screenshot/
+Feature\ Graphic\ 1024x500.png

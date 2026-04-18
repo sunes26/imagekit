@@ -1,0 +1,47 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!--
+    Android adaptive icon foreground.
+    Safe zone: central ~66% of the canvas. Outer area may be cropped to any shape.
+    Background color is set via app.json → android.adaptiveIcon.backgroundColor (#7340FF).
+  -->
+  <defs>
+    <linearGradient id="sun" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE27A"/>
+      <stop offset="100%" stop-color="#FFB03A"/>
+    </linearGradient>
+    <linearGradient id="mountainFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7340FF"/>
+      <stop offset="100%" stop-color="#4A1FB8"/>
+    </linearGradient>
+    <linearGradient id="mountainBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A65AFF"/>
+      <stop offset="100%" stop-color="#6F2FD6"/>
+    </linearGradient>
+    <clipPath id="photoClip">
+      <rect x="288" y="320" width="448" height="384" rx="56" ry="56"/>
+    </clipPath>
+  </defs>
+
+  <!-- Photo card (white, centered within safe zone) -->
+  <rect x="288" y="320" width="448" height="384" rx="56" ry="56" fill="#FFFFFF"/>
+
+  <!-- Photo contents -->
+  <g clip-path="url(#photoClip)">
+    <rect x="288" y="320" width="448" height="384" fill="#F3EEFF"/>
+    <circle cx="400" cy="440" r="44" fill="url(#sun)"/>
+    <path d="M 260 720 L 260 580 L 360 470 L 460 580 L 540 510 L 660 610 L 760 560 L 760 720 Z"
+          fill="url(#mountainBack)"/>
+    <path d="M 260 720 L 260 640 L 340 560 L 440 650 L 520 590 L 620 680 L 760 620 L 760 720 Z"
+          fill="url(#mountainFront)"/>
+  </g>
+
+  <!-- Sparkle top-right of photo -->
+  <g transform="translate(720, 330)">
+    <path d="M 0 -72
+             C 8 -22, 22 -8, 72 0
+             C 22 8, 8 22, 0 72
+             C -8 22, -22 8, -72 0
+             C -22 -8, -8 -22, 0 -72 Z"
+          fill="#FFFFFF"/>
+  </g>
+</svg>

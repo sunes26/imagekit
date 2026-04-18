@@ -10,6 +10,7 @@ import {
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
+  Modal,
   type TextInput as TextInputType,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +24,7 @@ import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { isGoogleSignInConfigured } from '../../config/apiKeys';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
+import type { AuthCredential } from 'firebase/auth';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -59,12 +61,18 @@ function getEmailAuthError(code: string): string {
   }
 }
 
+interface LinkPromptState {
+  email: string;
+  pendingCredential: AuthCredential;
+}
+
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
-  const { showInfo, showError, hideModal, modalProps } = useModal();
+  const { showInfo, showError, showSuccess, hideModal, modalProps } = useModal();
   const {
     signInWithEmailPassword,
     signInWithGoogle,
+    linkGoogleWithPassword,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -73,6 +81,14 @@ export const LoginScreen: React.FC = () => {
   const [loadingEmail, setLoadingEmail] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [emailError, setEmailError] = useState('');
+
+  // ── 계정 연결 플로우 상태 ──────────────────────────────────────
+  // 이메일+비밀번호로 가입된 계정의 이메일로 Google 로그인을 시도했을 때,
+  // 사용자에게 기존 비밀번호를 입력받아 두 provider를 하나의 UID로 연결.
+  const [linkPrompt, setLinkPrompt] = useState<LinkPromptState | null>(null);
+  const [linkPassword, setLinkPassword] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [linkLoading, setLinkLoading] = useState(false);
 
   const passwordRef = useRef<TextInputType | null>(null);
 
@@ -110,11 +126,83 @@ export const LoginScreen: React.FC = () => {
     }
     setLoadingGoogle(true);
     try {
-      await signInWithGoogle();
-    } catch {
-      showError('로그인 실패', '구글 로그인 중 오류가 발생했습니다.');
+      const outcome = await signInWithGoogle();
+
+      if (outcome.kind === 'link-required') {
+        // 같은 이메일로 기존 계정이 존재함 → 기존 비밀번호 입력 요청 후 연결
+        if (outcome.existingMethods.includes('password')) {
+          setLinkPrompt({
+            email: outcome.email,
+            pendingCredential: outcome.pendingCredential,
+          });
+          setLinkPassword('');
+          setLinkError('');
+        } else {
+          // password 외의 provider (예: 향후 apple.com)로 가입된 경우
+          showError(
+            '다른 방법으로 가입된 계정',
+            `${outcome.email} 계정은 이미 다른 방법으로 가입되어 있습니다. 원래 로그인 방법으로 로그인해주세요.`,
+          );
+        }
+        return;
+      }
+      // kind === 'signed-in' → RootNavigator가 자동 전환
+    } catch (err: unknown) {
+      const code = (err as { code?: number | string })?.code;
+      const message = (err as { message?: string })?.message ?? '';
+      // statusCodes: SIGN_IN_CANCELLED=12, IN_PROGRESS=10, PLAY_SERVICES_NOT_AVAILABLE=9, DEVELOPER_ERROR=10
+      if (code === 12 || message.includes('SIGN_IN_CANCELLED')) {
+        // 사용자가 직접 취소 → 에러 표시 불필요
+      } else {
+        showError('로그인 실패', `구글 로그인 중 오류가 발생했습니다.\n(${code ?? 'unknown'}: ${message.substring(0, 80)})`);
+      }
     } finally {
       setLoadingGoogle(false);
+    }
+  };
+
+  const handleCancelLink = () => {
+    setLinkPrompt(null);
+    setLinkPassword('');
+    setLinkError('');
+  };
+
+  const handleConfirmLink = async () => {
+    if (!linkPrompt) return;
+    if (!linkPassword) {
+      setLinkError('비밀번호를 입력해주세요.');
+      return;
+    }
+    setLinkError('');
+    setLinkLoading(true);
+    try {
+      await linkGoogleWithPassword(
+        linkPrompt.email,
+        linkPassword,
+        linkPrompt.pendingCredential,
+      );
+      // 성공 → RootNavigator가 자동 전환되지만, 안내 모달을 잠깐 보여줌
+      setLinkPrompt(null);
+      setLinkPassword('');
+      showSuccess(
+        '계정이 연결되었습니다',
+        '이제 이메일/비밀번호 또는 Google 계정 어느 쪽으로든 로그인할 수 있습니다.',
+      );
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code ?? '';
+      if (
+        code === 'auth/wrong-password' ||
+        code === 'auth/invalid-credential' ||
+        code === 'auth/user-not-found'
+      ) {
+        setLinkError('비밀번호가 올바르지 않습니다.');
+      } else if (code === 'auth/too-many-requests') {
+        setLinkError('시도가 너무 많습니다. 잠시 후 다시 시도해주세요.');
+      } else {
+        setLinkError('계정 연결 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setLinkLoading(false);
     }
   };
 
@@ -272,6 +360,78 @@ export const LoginScreen: React.FC = () => {
       </KeyboardAvoidingView>
 
       <AppModal {...modalProps} onClose={hideModal} />
+
+      {/* ── 계정 연결 비밀번호 프롬프트 ─────────────────────────── */}
+      <Modal
+        visible={linkPrompt !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelLink}
+      >
+        <View style={styles.linkOverlay}>
+          <View style={styles.linkCard}>
+            <View style={styles.linkIconWrap}>
+              <Ionicons name="link" size={28} color={C.accent} />
+            </View>
+            <Text style={styles.linkTitle}>기존 계정과 연결</Text>
+            <Text style={styles.linkMessage}>
+              {linkPrompt?.email ?? ''} 계정은 이미 이메일/비밀번호로 가입되어
+              있습니다.{'\n'}
+              기존 비밀번호를 입력하면 Google 계정과 연결되어 다음부터 Google
+              로그인으로도 이용할 수 있습니다.
+            </Text>
+
+            <View style={styles.linkInputWrap}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={C.dim}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="기존 비밀번호"
+                placeholderTextColor={C.dim}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                value={linkPassword}
+                onChangeText={(v) => {
+                  setLinkPassword(v);
+                  setLinkError('');
+                }}
+                onSubmitEditing={handleConfirmLink}
+                editable={!linkLoading}
+              />
+            </View>
+            {!!linkError && <Text style={styles.errorText}>{linkError}</Text>}
+
+            <View style={styles.linkButtonRow}>
+              <TouchableOpacity
+                style={[styles.linkCancelBtn, linkLoading && styles.btnDisabled]}
+                onPress={handleCancelLink}
+                disabled={linkLoading}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.linkCancelText}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.linkConfirmBtn, linkLoading && styles.btnDisabled]}
+                onPress={handleConfirmLink}
+                disabled={linkLoading}
+                activeOpacity={0.85}
+              >
+                {linkLoading ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={styles.linkConfirmText}>연결하기</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -457,5 +617,90 @@ const styles = StyleSheet.create({
   termsLink: {
     color: C.accent,
     fontWeight: fontWeight.medium,
+  },
+
+  // ── 계정 연결 프롬프트 ─────────────────────────────────────────
+  linkOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 20, 31, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  linkCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: C.bg,
+    borderRadius: borderRadius.lg,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  linkIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: C.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  linkTitle: {
+    fontSize: fontSize.h3,
+    fontWeight: fontWeight.bold,
+    color: C.text,
+    textAlign: 'center',
+  },
+  linkMessage: {
+    fontSize: fontSize.bodySmall,
+    color: C.sub,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: spacing.sm,
+  },
+  linkInputWrap: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.inputBg,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    height: 50,
+  },
+  linkButtonRow: {
+    flexDirection: 'row',
+    width: '100%',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  linkCancelBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkCancelText: {
+    fontSize: fontSize.body,
+    fontWeight: fontWeight.semiBold,
+    color: C.sub,
+  },
+  linkConfirmBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: borderRadius.md,
+    backgroundColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkConfirmText: {
+    fontSize: fontSize.body,
+    fontWeight: fontWeight.bold,
+    color: '#FFF',
   },
 });

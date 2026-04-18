@@ -10,6 +10,7 @@ import { useAppStore } from '../store/useAppStore';
 import { onAuthStateChange } from '../services/authService';
 import { createOrUpdateUser, getUserPremiumStatus } from '../services/userService';
 import { analyticsService, AnalyticsEvents } from '../services/analyticsService';
+import { purchaseService } from '../services/purchaseService';
 
 export function useAuthInit(): void {
   const setUser = useAppStore((s) => s.setUser);
@@ -23,6 +24,8 @@ export function useAuthInit(): void {
 
       if (fbUser) {
         await createOrUpdateUser(fbUser).catch(() => {});
+
+        purchaseService.setUserId(fbUser.uid);
 
         const { isPremium, premiumPlan } = await getUserPremiumStatus(fbUser.uid).catch(
           () => ({ isPremium: false, premiumPlan: 'free' as const }),

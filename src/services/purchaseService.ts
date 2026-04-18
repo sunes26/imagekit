@@ -27,6 +27,10 @@ export interface PurchaseResult {
 export interface CustomerStatus {
   isActive: boolean;
   plan: PremiumPlan;
+  /**
+   * 구독 만료일 (ISO 8601). 평생 이용권 또는 비구독 상태일 경우 null.
+   */
+  expirationDate: string | null;
 }
 
 export interface PurchaseOffering {
@@ -49,7 +53,16 @@ export interface PurchaseService {
   restorePurchases(): Promise<PurchaseResult | null>;
   getCustomerStatus(): Promise<CustomerStatus>;
   setUserId(uid: string): void;
+  logOut(): Promise<void>;
 }
+
+// ─── 원화 표시 가격 (Play Console 설정 가격과 일치) ────────────────────────
+// UI에서 /월 suffix를 별도 렌더링하므로 priceString에는 포함하지 않음
+
+const KRW_PRICE_STRINGS: Record<PremiumPlan, string> = {
+  monthly: '₩4,900',
+  lifetime: '₩29,900',
+};
 
 // ─── Mock 구현 (Expo Go) ──────────────────────────────────────────────────
 
@@ -58,14 +71,14 @@ const MOCK_PACKAGES: PurchasePackage[] = [
     id: 'monthly',
     title: '월간 구독',
     description: '모든 프리미엄 기능 이용',
-    priceString: '₩4,900/월',
+    priceString: KRW_PRICE_STRINGS.monthly,
     plan: 'monthly',
   },
   {
     id: 'lifetime',
     title: '평생 이용권',
     description: '한 번 결제로 영구 이용',
-    priceString: '₩29,900',
+    priceString: KRW_PRICE_STRINGS.lifetime,
     plan: 'lifetime',
   },
 ];
@@ -81,8 +94,9 @@ const mockPurchaseService: PurchaseService = {
     return { success: false, isActive: false, plan: 'monthly', error: '복원은 EAS Build 이후 지원됩니다.' };
   },
   async restorePurchases() { return null; },
-  async getCustomerStatus() { return { isActive: false, plan: 'monthly' }; },
+  async getCustomerStatus() { return { isActive: false, plan: 'monthly', expirationDate: null }; },
   setUserId: () => {},
+  async logOut() {},
 };
 
 // ─── RevenueCat 구현 (EAS Build) ──────────────────────────────────────────
@@ -92,13 +106,19 @@ import Purchases, { LOG_LEVEL } from 'react-native-purchases';
 function mapOfferings(offerings: Awaited<ReturnType<typeof Purchases.getOfferings>>): PurchasePackage[] {
   const current = offerings.current;
   if (!current) return [];
-  return current.availablePackages.map((pkg) => ({
-    id: pkg.identifier,
-    title: pkg.product.title,
-    description: pkg.product.description,
-    priceString: pkg.product.priceString,
-    plan: pkg.identifier.includes('lifetime') ? 'lifetime' : 'monthly',
-  }));
+  return current.availablePackages.map((pkg) => {
+    const plan: PremiumPlan = pkg.identifier.includes('lifetime') ? 'lifetime' : 'monthly';
+    // Play Console 설정 통화와 무관하게 원화로 표시.
+    // 실제 결제는 Play Store가 사용자 지역 통화로 처리하므로 표시 가격만 변경.
+    const priceString = KRW_PRICE_STRINGS[plan] ?? pkg.product.priceString;
+    return {
+      id: pkg.identifier,
+      title: pkg.product.title,
+      description: pkg.product.description,
+      priceString,
+      plan,
+    };
+  });
 }
 
 const revenueCatService: PurchaseService = {
@@ -131,7 +151,7 @@ const revenueCatService: PurchaseService = {
 
   async restore() {
     const info = await Purchases.restorePurchases();
-    const entitlement = info.entitlements.active['premium'];
+    const entitlement = info.entitlements.active['ImageKit Premium'];
     const isActive = !!entitlement;
     const plan: PremiumPlan = entitlement?.productIdentifier.includes('lifetime') ? 'lifetime' : 'monthly';
     return { success: true, isActive, plan };
@@ -139,7 +159,7 @@ const revenueCatService: PurchaseService = {
 
   async restorePurchases() {
     const info = await Purchases.restorePurchases();
-    const entitlement = info.entitlements.active['premium'];
+    const entitlement = info.entitlements.active['ImageKit Premium'];
     if (!entitlement) return null;
     return {
       success: true,
@@ -150,14 +170,20 @@ const revenueCatService: PurchaseService = {
 
   async getCustomerStatus() {
     const info = await Purchases.getCustomerInfo();
-    const entitlement = info.entitlements.active['premium'];
+    const entitlement = info.entitlements.active['ImageKit Premium'];
     const isActive = !!entitlement;
     const plan: PremiumPlan = entitlement?.productIdentifier.includes('lifetime') ? 'lifetime' : 'monthly';
-    return { isActive, plan };
+    // 평생 이용권은 expirationDate 가 null 로 내려오므로 그대로 전달.
+    const expirationDate = entitlement?.expirationDate ?? null;
+    return { isActive, plan, expirationDate };
   },
 
   setUserId(uid) {
     Purchases.logIn(uid);
+  },
+
+  async logOut() {
+    await Purchases.logOut();
   },
 };
 

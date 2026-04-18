@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "455106954735-3fa9gbahj2qjcmpuvnm4sc12ubogp0f9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.oceancode.imagekitapp",
+            "certificate_hash": "1a1f1aeaf14e89d740d177763ad7142b4e7b8a01"
+          }
+        },
+        {
           "client_id": "455106954735-buc2gnu2g8jl1igmotmp48ndpcqda4l3.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

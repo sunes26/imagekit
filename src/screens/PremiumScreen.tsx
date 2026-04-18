@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
 import { useModal } from '../hooks/useModal';
 import { usePurchase } from '../hooks/usePurchase';
+import { purchaseService } from '../services/purchaseService';
 import { AppModal } from '../components/ui/AppModal';
 import { GradientButton } from '../components/ui/GradientButton';
 import { Card } from '../components/ui/Card';
@@ -26,8 +28,21 @@ const FEATURES = [
   '배치 처리 최대 50장',
   'PDF 변환 무제한',
   'GIF ↔ MP4 변환',
-  '배경 제거 AI (출시 예정)',
+  '배경 제거 AI',
 ];
+
+// Android 전용 구독 관리 링크 (iOS는 개발하지 않음)
+const ANDROID_SUBSCRIPTION_URL = 'https://play.google.com/store/account/subscriptions';
+
+function formatExpirationDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 type PlanId = 'monthly' | 'lifetime';
 
@@ -40,6 +55,35 @@ export const PremiumScreen: React.FC = () => {
 
   const { packages, isLoading, isPurchasing, purchase, restore } = usePurchase();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('lifetime');
+  const [expirationDate, setExpirationDate] = useState<string | null>(null);
+
+  // 구독 중이라면 만료일 조회. 평생 이용권은 expirationDate 가 null 로 남음.
+  useEffect(() => {
+    if (!isPremium) {
+      setExpirationDate(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await purchaseService.getCustomerStatus();
+        if (!cancelled) setExpirationDate(status.expirationDate);
+      } catch {
+        if (!cancelled) setExpirationDate(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPremium]);
+
+  const handleOpenSubscriptionManagement = async () => {
+    try {
+      await Linking.openURL(ANDROID_SUBSCRIPTION_URL);
+    } catch {
+      showError('오류', '구독 관리 페이지를 열 수 없습니다.');
+    }
+  };
 
   const monthlyPkg = packages.find((p) => p.plan === 'monthly');
   const lifetimePkg = packages.find((p) => p.plan === 'lifetime');
@@ -86,12 +130,39 @@ export const PremiumScreen: React.FC = () => {
 
         {/* Already premium */}
         {isPremium && (
-          <Card style={styles.activeBadge}>
-            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-            <Text style={[styles.activeBadgeText, { color: colors.success }]}>
-              프리미엄 이용 중 — 모든 기능이 활성화되어 있습니다.
-            </Text>
-          </Card>
+          <>
+            <Card style={styles.activeBadge}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+              <View style={styles.activeBadgeBody}>
+                <Text style={[styles.activeBadgeText, { color: colors.success }]}>
+                  프리미엄 이용 중 — 모든 기능이 활성화되어 있습니다.
+                </Text>
+                {premiumPlan === 'lifetime' ? (
+                  <Text style={[styles.activeBadgeSub, { color: colors.textDim }]}>
+                    평생 이용권 · 만료일 없음
+                  </Text>
+                ) : expirationDate ? (
+                  <Text style={[styles.activeBadgeSub, { color: colors.textDim }]}>
+                    다음 갱신일: {formatExpirationDate(expirationDate) ?? '확인 불가'}
+                  </Text>
+                ) : null}
+              </View>
+            </Card>
+
+            {/* Android 구독 관리 링크 */}
+            {premiumPlan === 'monthly' && (
+              <TouchableOpacity
+                style={[styles.manageRow, { borderColor: colors.border, backgroundColor: colors.card }]}
+                onPress={handleOpenSubscriptionManagement}
+              >
+                <Ionicons name="open-outline" size={18} color={colors.accent} />
+                <Text style={[styles.manageText, { color: colors.text }]}>
+                  Play 스토어에서 구독 관리
+                </Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+              </TouchableOpacity>
+            )}
+          </>
         )}
 
         {/* Feature list */}
@@ -123,7 +194,7 @@ export const PremiumScreen: React.FC = () => {
             >
               <Text style={[styles.planLabel, { color: colors.textSecondary }]}>월간</Text>
               <Text style={[styles.price, { color: colors.text }]}>
-                {monthlyPkg?.priceString ?? '₩2,900'}
+                {monthlyPkg?.priceString ?? '₩4,900'}
                 <Text style={styles.priceSub}>/월</Text>
               </Text>
               <Text style={[styles.planNote, { color: colors.textDim }]}>언제든 해지</Text>
@@ -146,7 +217,7 @@ export const PremiumScreen: React.FC = () => {
               </View>
               <Text style={[styles.planLabel, { color: colors.textSecondary }]}>평생</Text>
               <Text style={[styles.price, { color: colors.text }]}>
-                {lifetimePkg?.priceString ?? '₩9,900'}
+                {lifetimePkg?.priceString ?? '₩29,900'}
               </Text>
               <Text style={[styles.planNote, { color: colors.textDim }]}>1회 결제</Text>
             </TouchableOpacity>
@@ -196,12 +267,25 @@ const styles = StyleSheet.create({
 
   activeBadge: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
     paddingVertical: spacing.sm,
   },
-  activeBadgeText: { fontSize: fontSize.bodySmall, fontWeight: fontWeight.medium, flex: 1 },
+  activeBadgeBody: { flex: 1 },
+  activeBadgeText: { fontSize: fontSize.bodySmall, fontWeight: fontWeight.medium },
+  activeBadgeSub: { fontSize: fontSize.caption, marginTop: 2 },
+  manageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    marginBottom: spacing.lg,
+  },
+  manageText: { flex: 1, fontSize: fontSize.bodySmall, fontWeight: fontWeight.medium },
 
   features: { gap: spacing.md, marginBottom: spacing.xl },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

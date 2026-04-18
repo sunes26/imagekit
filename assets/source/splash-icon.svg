@@ -1,0 +1,61 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!--
+    Splash icon - displayed centered on #0D0D1A background.
+    Same design as main icon but with transparent background
+    and a subtle purple glow so the shape pops on dark canvas.
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7340FF"/>
+      <stop offset="100%" stop-color="#A65AFF"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE27A"/>
+      <stop offset="100%" stop-color="#FFB03A"/>
+    </linearGradient>
+    <linearGradient id="mountainFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7340FF"/>
+      <stop offset="100%" stop-color="#4A1FB8"/>
+    </linearGradient>
+    <linearGradient id="mountainBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A65AFF"/>
+      <stop offset="100%" stop-color="#6F2FD6"/>
+    </linearGradient>
+    <clipPath id="photoClip">
+      <rect x="192" y="224" width="640" height="576" rx="72" ry="72"/>
+    </clipPath>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7340FF" stop-opacity="0.35"/>
+      <stop offset="60%" stop-color="#7340FF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#7340FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Soft purple glow behind icon -->
+  <circle cx="512" cy="512" r="512" fill="url(#glow)"/>
+
+  <!-- Rounded square purple tile -->
+  <rect x="64" y="64" width="896" height="896" rx="196" ry="196" fill="url(#bg)"/>
+
+  <!-- Photo card -->
+  <rect x="192" y="224" width="640" height="576" rx="72" ry="72" fill="#FFFFFF"/>
+
+  <g clip-path="url(#photoClip)">
+    <rect x="192" y="224" width="640" height="576" fill="#F3EEFF"/>
+    <circle cx="360" cy="408" r="62" fill="url(#sun)"/>
+    <path d="M 150 820 L 150 640 L 320 460 L 470 620 L 600 520 L 760 660 L 874 600 L 874 820 Z"
+          fill="url(#mountainBack)"/>
+    <path d="M 150 820 L 150 720 L 260 620 L 400 760 L 520 660 L 660 780 L 874 700 L 874 820 Z"
+          fill="url(#mountainFront)"/>
+  </g>
+
+  <!-- Sparkle -->
+  <g transform="translate(808, 248)">
+    <path d="M 0 -96
+             C 10 -28, 28 -10, 96 0
+             C 28 10, 10 28, 0 96
+             C -10 28, -28 10, -96 0
+             C -28 -10, -10 -28, 0 -96 Z"
+          fill="#FFFFFF"/>
+  </g>
+</svg>

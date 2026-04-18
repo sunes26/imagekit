@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,10 +8,27 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../hooks/useTheme';
 import { useAppStore, TaskRecord } from '../store/useAppStore';
 import { Card } from '../components/ui/Card';
 import { spacing, borderRadius, fontSize, fontWeight } from '../theme';
+import type { RootStackParamList } from '../navigation/types';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+// 작업 타입 → 해당 도구 스크린 매핑
+// GIF/Background-remove/PDF/EXIF 는 전용 타입이 없어 'convert' 로 기록되어
+// outputFormat 으로만 구분 가능한 경우가 있어 fallback 을 추가로 둠.
+const TYPE_TO_SCREEN: Record<TaskRecord['type'], keyof RootStackParamList> = {
+  convert: 'FormatConvert',
+  compress: 'ImageCompress',
+  upscale: 'AiUpscale',
+  edit: 'ImageEdit',
+  pdf: 'PdfConvert',
+  exif: 'ExifRemove',
+};
 
 type FilterType = 'all' | 'convert' | 'upscale' | 'edit' | 'compress';
 
@@ -44,11 +61,23 @@ const timeAgo = (ts: number): string => {
 
 export const RecentTasksScreen: React.FC = () => {
   const { colors } = useTheme();
+  const navigation = useNavigation<Nav>();
   const tasks = useAppStore((s) => s.tasks);
   const clearTasks = useAppStore((s) => s.clearTasks);
   const [filter, setFilter] = useState<FilterType>('all');
 
   const filtered = filter === 'all' ? tasks : tasks.filter((t) => t.type === filter);
+
+  const handleRerun = useCallback(
+    (task: TaskRecord) => {
+      const screen = TYPE_TO_SCREEN[task.type];
+      if (!screen) return;
+      // 각 도구 화면은 파라미터를 받지 않으므로 단순 네비게이션으로 이동.
+      // 사용자가 해당 도구에서 다시 파일을 선택해 재실행할 수 있다.
+      navigation.navigate(screen as never);
+    },
+    [navigation],
+  );
 
   const renderItem = ({ item }: { item: TaskRecord }) => (
     <Card style={styles.taskCard}>
@@ -70,6 +99,7 @@ export const RecentTasksScreen: React.FC = () => {
         <TouchableOpacity
           style={[styles.rerunBtn, { backgroundColor: colors.accentLight }]}
           activeOpacity={0.7}
+          onPress={() => handleRerun(item)}
         >
           <Ionicons name="refresh" size={18} color={colors.accent} />
         </TouchableOpacity>

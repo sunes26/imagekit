@@ -23,11 +23,11 @@ import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { formatFileSize } from '../../utils/formatting';
 import { checkPremiumAccess } from '../../utils/premiumGate';
 import { PremiumGateModal } from '../../components/ui/PremiumGateModal';
-import { pickMultipleImages } from '../../services/fileService';
+import { pickMultipleImages, UnsupportedFileTypeError } from '../../services/fileService';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 import { imagesToPdf, sharePdf, getPdfInfo } from '../../services/pdfService';
 import { getFileInfo } from '../../services/fileService';
 import type { PageSize } from '../../services/pdfService';
-import { ensureMediaPickerPermission } from '../../utils/permissions';
 import { pdfToImageService, PdfToImageUnsupportedError } from '../../services/pdfToImageService';
 
 type Direction = 'img-to-pdf' | 'pdf-to-img';
@@ -37,7 +37,7 @@ type PageRange = 'all' | 'select';
 
 export const PdfConvertScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { showInfo, showError, showWarning, showSuccess, hideModal, modalProps } = useModal();
+  const { showInfo, showError, showSuccess, hideModal, modalProps } = useModal();
   const navigation = useNavigation();
   const isPremium = useAppStore((s) => s.isPremium);
 
@@ -60,21 +60,24 @@ export const PdfConvertScreen: React.FC = () => {
   const [isPdfConverting, setIsPdfConverting] = useState(false);
 
   const handleAddImages = useCallback(async () => {
-    const hasPermission = await ensureMediaPickerPermission();
-    if (!hasPermission) {
-      showWarning('권한 필요', '이미지를 선택하려면 미디어 라이브러리 접근 권한이 필요합니다.');
-      return;
+    try {
+      const picked = await pickMultipleImages({ mimeTypes: IMAGE_MIME_TYPES });
+      if (picked.length > 0) {
+        const newUris = picked.map((p) => p.uri);
+        setImageUris((prev) => {
+          const combined = [...prev, ...newUris];
+          return combined.slice(0, 20);
+        });
+      }
+    } catch (err: unknown) {
+      if (err instanceof UnsupportedFileTypeError) {
+        showError('지원하지 않는 파일', err.message);
+      } else {
+        const message = err instanceof Error ? err.message : '파일을 불러오는데 실패했습니다.';
+        showError('오류', message);
+      }
     }
-
-    const picked = await pickMultipleImages();
-    if (picked.length > 0) {
-      const newUris = picked.map((p) => p.uri);
-      setImageUris((prev) => {
-        const combined = [...prev, ...newUris];
-        return combined.slice(0, 20);
-      });
-    }
-  }, []);
+  }, [showError]);
 
   const handleRemoveImage = useCallback((index: number) => {
     setImageUris((prev) => prev.filter((_, i) => i !== index));

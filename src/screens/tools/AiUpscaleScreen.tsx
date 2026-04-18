@@ -22,6 +22,7 @@ import { useProcessing } from '../../hooks/useProcessing';
 import { useAppStore } from '../../store/useAppStore';
 import { canUpscale, getUpscaleInfo, type UpscaleScale } from '../../services/aiUpscaler';
 import { getFileInfo } from '../../services/fileService';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 import { Card } from '../../components/ui/Card';
 import { GradientButton } from '../../components/ui/GradientButton';
 import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
@@ -67,7 +68,7 @@ export const AiUpscaleScreen: React.FC = () => {
 
   const handlePickImage = async () => {
     clearImage();
-    await pickImage();
+    await pickImage({ mimeTypes: IMAGE_MIME_TYPES });
   };
 
   const handleStartUpscale = async () => {

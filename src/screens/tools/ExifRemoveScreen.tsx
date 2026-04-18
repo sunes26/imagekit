@@ -20,6 +20,7 @@ import { GradientButton } from '../../components/ui/GradientButton';
 import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { formatFileSize } from '../../utils/formatting';
 import { getFileInfo } from '../../services/fileService';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 
 interface ExifField {
   label: string;
@@ -47,7 +48,7 @@ export const ExifRemoveScreen: React.FC = () => {
   const [exifFields, setExifFields] = useState<ExifField[]>(PLACEHOLDER_EXIF);
 
   const handlePickImage = async () => {
-    const picked = await pickImage();
+    const picked = await pickImage({ mimeTypes: IMAGE_MIME_TYPES });
     if (picked) {
       const info = await getFileInfo(picked.uri);
       setFileSize(info.size);

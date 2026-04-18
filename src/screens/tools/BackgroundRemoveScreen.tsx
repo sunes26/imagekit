@@ -22,6 +22,7 @@ import { GradientButton } from '../../components/ui/GradientButton';
 import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { formatFileSize } from '../../utils/formatting';
 import { getFileInfo } from '../../services/fileService';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 import { removeBackground } from '../../services/backgroundRemover';
 
 type OutputFormat = 'PNG' | 'JPG';
@@ -49,7 +50,7 @@ export const BackgroundRemoveScreen: React.FC = () => {
   const [resultSize, setResultSize] = useState<number>(0);
 
   const handlePickImage = async () => {
-    const picked = await pickImage();
+    const picked = await pickImage({ mimeTypes: IMAGE_MIME_TYPES });
     if (picked) {
       const info = await getFileInfo(picked.uri);
       setFileSize(info.size);

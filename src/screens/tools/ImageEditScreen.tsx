@@ -29,6 +29,7 @@ import { useProcessing } from '../../hooks/useProcessing';
 import { GradientButton } from '../../components/ui/GradientButton';
 import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { getFileInfo } from '../../services/fileService';
+import { IMAGE_MIME_TYPES } from '../../constants/mimeTypes';
 import type { FlipDirection, FilterType } from '../../services/imageProcessor';
 import { AdBanner } from '../../components/ads/AdBanner';
 import { AD_UNIT_IDS } from '../../constants/adUnitIds';
@@ -130,7 +131,7 @@ export const ImageEditScreen: React.FC = () => {
 
   // ── 이미지 선택 ──────────────────────────────────────────────────────────
   const handlePickImage = async () => {
-    const picked = await pickImage();
+    const picked = await pickImage({ mimeTypes: IMAGE_MIME_TYPES });
     if (picked) {
       const info = await getFileInfo(picked.uri);
       setFileSize(info.size);

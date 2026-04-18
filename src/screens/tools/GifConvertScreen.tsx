@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../../navigation/types';
 import { useTheme } from '../../hooks/useTheme';
 import { useModal } from '../../hooks/useModal';
 import { AppModal } from '../../components/ui/AppModal';
@@ -22,6 +23,8 @@ import { spacing, borderRadius, fontSize, fontWeight } from '../../theme';
 import { formatFileSize } from '../../utils/formatting';
 import { getFileInfo } from '../../services/fileService';
 import { gifConvertService, GifConvertUnsupportedError } from '../../services/gifConvertService';
+import { GIF_MIME_TYPES, VIDEO_MIME_TYPES } from '../../constants/mimeTypes';
+import { useAppStore, type TaskRecord } from '../../store/useAppStore';
 
 type Direction = 'gif-to-mp4' | 'mp4-to-gif';
 type Quality = 'low' | 'medium' | 'high';
@@ -35,11 +38,19 @@ const QUALITY_LABELS: Record<Quality, string> = {
 
 const FPS_OPTIONS: FPS[] = [10, 15, 24, 30];
 
+function replaceExtension(fileName: string | undefined, newExt: string): string {
+  const safeName = fileName && fileName.length > 0 ? fileName : 'converted';
+  const dot = safeName.lastIndexOf('.');
+  if (dot < 0) return `${safeName}.${newExt}`;
+  return `${safeName.slice(0, dot)}.${newExt}`;
+}
+
 export const GifConvertScreen: React.FC = () => {
   const { colors } = useTheme();
   const { showInfo, showError, hideModal, modalProps } = useModal();
-  const navigation = useNavigation();
-  const { pickImage, image, isLoading: isPicking, pickerModalProps, hidePickerModal } = useImagePicker();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const { pickImage, image, clearImage, isLoading: isPicking, pickerModalProps, hidePickerModal } = useImagePicker();
+  const addTask = useAppStore((s) => s.addTask);
 
   const [direction, setDirection] = useState<Direction>('gif-to-mp4');
   const [quality, setQuality] = useState<Quality>('medium');
@@ -47,15 +58,16 @@ export const GifConvertScreen: React.FC = () => {
   const [fileSize, setFileSize] = useState<number>(0);
   const [isConverting, setIsConverting] = useState(false);
   const [progressText, setProgressText] = useState<string>('');
-  const [resultUri, setResultUri] = useState<string | null>(null);
-  const [resultSize, setResultSize] = useState<number>(0);
 
   const handlePickImage = async () => {
-    const picked = await pickImage();
+    // Filter the system picker by extension based on the current direction:
+    // - gif-to-mp4 → only GIF files selectable
+    // - mp4-to-gif → only MP4 / MOV files selectable
+    const mimeTypes = direction === 'gif-to-mp4' ? GIF_MIME_TYPES : VIDEO_MIME_TYPES;
+    const picked = await pickImage({ mimeTypes });
     if (picked) {
       const info = await getFileInfo(picked.uri);
       setFileSize(info.size);
-      setResultUri(null);
     }
   };
 
@@ -67,7 +79,6 @@ export const GifConvertScreen: React.FC = () => {
 
     setIsConverting(true);
     setProgressText('변환 준비 중...');
-    setResultUri(null);
 
     try {
       const result = await gifConvertService.convert(image.uri, {
@@ -76,8 +87,37 @@ export const GifConvertScreen: React.FC = () => {
         quality,
         onProgress: (step) => setProgressText(step),
       });
-      setResultUri(result.uri);
-      setResultSize(result.size);
+
+      const targetExt = direction === 'gif-to-mp4' ? 'mp4' : 'gif';
+      const inputExt = direction === 'gif-to-mp4' ? 'gif' : 'mp4';
+      const outputFormat = targetExt.toUpperCase();
+      const outputFileName = replaceExtension(image.fileName, targetExt);
+      const mediaType: 'gif' | 'video' = direction === 'gif-to-mp4' ? 'video' : 'gif';
+
+      // 최근 작업 목록에 기록 — 다른 도구 화면들과 동일한 흐름 유지.
+      const task: TaskRecord = {
+        id: `task_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+        type: 'convert',
+        inputUri: image.uri,
+        outputUri: result.uri,
+        timestamp: Date.now(),
+        inputSize: fileSize,
+        outputSize: result.size,
+        inputFormat: inputExt,
+        outputFormat: targetExt,
+        status: 'success',
+      };
+      addTask(task);
+
+      navigation.navigate('Result', {
+        inputUri: image.uri,
+        outputUri: result.uri,
+        inputSize: fileSize,
+        outputSize: result.size,
+        outputFormat,
+        fileName: outputFileName,
+        mediaType,
+      });
     } catch (err: unknown) {
       if (err instanceof GifConvertUnsupportedError) {
         showInfo('미지원 기능', err.message);
@@ -89,12 +129,19 @@ export const GifConvertScreen: React.FC = () => {
       setIsConverting(false);
       setProgressText('');
     }
-  }, [image, direction, fps, quality, showInfo, showError]);
+  }, [image, direction, fps, quality, fileSize, navigation, showInfo, showError, addTask]);
 
   const handleDirectionChange = useCallback((d: Direction) => {
-    setDirection(d);
-    setResultUri(null);
-  }, []);
+    setDirection((prev) => {
+      // Clear the previously picked file when the direction actually changes,
+      // since a GIF is not a valid input for MP4→GIF (and vice versa).
+      if (prev !== d) {
+        clearImage();
+        setFileSize(0);
+      }
+      return d;
+    });
+  }, [clearImage]);
 
   const renderFpsChips = () => (
     <View style={styles.chips}>
@@ -185,14 +232,22 @@ export const GifConvertScreen: React.FC = () => {
         >
           {image ? (
             <>
-              <Image
-                source={{ uri: image.uri }}
-                style={styles.previewImage}
-                resizeMode="contain"
-              />
+              {direction === 'gif-to-mp4' ? (
+                <Image
+                  source={{ uri: image.uri }}
+                  style={styles.previewImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <View style={[styles.videoPreview, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                  <Ionicons name="play-circle" size={56} color={colors.accent} />
+                </View>
+              )}
               <Text style={[styles.uploadTitle, { color: colors.text }]}>{image.fileName}</Text>
               <Text style={[styles.uploadSub, { color: colors.textDim }]}>
-                {image.width} x {image.height} · {formatFileSize(fileSize)}
+                {image.width > 0 && image.height > 0
+                  ? `${image.width} x ${image.height} · ${formatFileSize(fileSize)}`
+                  : formatFileSize(fileSize)}
               </Text>
             </>
           ) : (
@@ -240,21 +295,6 @@ export const GifConvertScreen: React.FC = () => {
               <Text style={[styles.infoText, { color: colors.textSecondary }]}>
                 GIF ↔ MP4 변환 기능은 현재 준비 중입니다. 빠른 시일 내에 지원 예정입니다.
               </Text>
-            </View>
-          </Card>
-        )}
-
-        {/* Result */}
-        {resultUri && (
-          <Card style={styles.resultCard}>
-            <View style={styles.resultRow}>
-              <Ionicons name="checkmark-circle" size={24} color={colors.success} />
-              <View style={styles.resultInfo}>
-                <Text style={[styles.resultTitle, { color: colors.text }]}>변환 완료</Text>
-                <Text style={[styles.resultSub, { color: colors.textSecondary }]}>
-                  {direction === 'gif-to-mp4' ? 'MP4' : 'GIF'} · {formatFileSize(resultSize)}
-                </Text>
-              </View>
             </View>
           </Card>
         )}
@@ -324,6 +364,15 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     marginBottom: spacing.sm,
   },
+  videoPreview: {
+    width: '80%',
+    height: 150,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    marginBottom: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   uploadTitle: { fontSize: fontSize.body, fontWeight: fontWeight.semiBold },
   uploadSub: { fontSize: fontSize.caption },
 
@@ -347,25 +396,10 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   infoText: { flex: 1, fontSize: fontSize.bodySmall, lineHeight: 20 },
 
-  resultCard: { marginBottom: spacing.lg },
-  resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  resultInfo: { flex: 1 },
-  resultTitle: { fontSize: fontSize.body, fontWeight: fontWeight.semiBold },
-  resultSub: { fontSize: fontSize.caption },
-
   cta: { marginBottom: spacing.lg },
   progressText: {
     textAlign: 'center',
     fontSize: fontSize.bodySmall,
     marginBottom: spacing.sm,
   },
-
-  ad: {
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-  },
-  adText: { fontSize: fontSize.caption },
 });

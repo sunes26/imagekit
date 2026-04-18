@@ -12,17 +12,36 @@ import {
   signInWithEmail,
   signUpWithEmail,
   firebaseSignOut,
+  linkPendingCredentialWithPassword,
+  type GoogleSignInOutcome,
 } from '../services/authService';
 import { googleSignIn, GoogleSignInError } from '../services/googleSignInService';
 import { analyticsService, AnalyticsEvents } from '../services/analyticsService';
 import { isGoogleSignInConfigured } from '../config/apiKeys';
+import { purchaseService } from '../services/purchaseService';
+import type { AuthCredential } from 'firebase/auth';
 
 export interface UseAuthReturn {
   user: ReturnType<typeof useAppStore.getState>['user'];
   isSigningIn: boolean;
   signInWithEmailPassword: (email: string, password: string) => Promise<void>;
   signUpWithEmailPassword: (email: string, password: string, displayName?: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  /**
+   * Kick off the Google sign-in flow.
+   *
+   * Returns a `GoogleSignInOutcome`:
+   * - `signed-in` → user is fully authenticated
+   * - `link-required` → an existing account with the same email uses a
+   *   different provider (e.g. email/password). The caller should prompt
+   *   the user for their existing password and then call
+   *   `linkGoogleWithPassword` to merge the providers.
+   */
+  signInWithGoogle: () => Promise<GoogleSignInOutcome>;
+  linkGoogleWithPassword: (
+    email: string,
+    password: string,
+    pendingCredential: AuthCredential,
+  ) => Promise<void>;
   signOut: () => Promise<void>;
   isGoogleConfigured: boolean;
 }
@@ -31,10 +50,17 @@ export function useAuth(): UseAuthReturn {
   const user = useAppStore((s) => s.user);
   const setPremiumStatus = useAppStore((s) => s.setPremiumStatus);
 
-  const signInWithGoogle = useCallback(async () => {
-    const result = await googleSignIn();
-    await signInWithGoogleCredential(result.idToken, result.accessToken);
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
+    const tokens = await googleSignIn();
+    return signInWithGoogleCredential(tokens.idToken, tokens.accessToken);
   }, []);
+
+  const linkGoogleWithPassword = useCallback(
+    async (email: string, password: string, pendingCredential: AuthCredential) => {
+      await linkPendingCredentialWithPassword(email, password, pendingCredential);
+    },
+    [],
+  );
 
   const signInWithEmailPassword = useCallback(async (email: string, password: string) => {
     await signInWithEmail(email, password);
@@ -46,6 +72,7 @@ export function useAuth(): UseAuthReturn {
 
   const signOut = useCallback(async () => {
     await firebaseSignOut();
+    await purchaseService.logOut().catch(() => {});
     setPremiumStatus(false, 'free');
     analyticsService.logEvent(AnalyticsEvents.SIGN_OUT);
   }, [setPremiumStatus]);
@@ -56,6 +83,7 @@ export function useAuth(): UseAuthReturn {
     signInWithEmailPassword,
     signUpWithEmailPassword,
     signInWithGoogle,
+    linkGoogleWithPassword,
     signOut,
     isGoogleConfigured: isGoogleSignInConfigured(),
   };

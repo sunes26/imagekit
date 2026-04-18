@@ -41,6 +41,13 @@ export type RootStackParamList = {
     inputHeight?: number;
     outputWidth?: number;
     outputHeight?: number;
+    /**
+     * Controls how the result preview is rendered on the ResultScreen.
+     * - `image` (default): static image via <Image>
+     * - `gif`: animated GIF via <Image> (Android Fresco renders animation)
+     * - `video`: MP4 placeholder card (no inline playback)
+     */
+    mediaType?: 'image' | 'gif' | 'video';
   } | undefined;
   Error: {
     fileName?: string;

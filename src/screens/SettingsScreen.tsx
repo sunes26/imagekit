@@ -8,9 +8,11 @@ import {
   Switch,
   TouchableOpacity,
   Alert,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useTheme } from '../hooks/useTheme';
 import { useAppStore } from '../store/useAppStore';
 import { useAuth } from '../hooks/useAuth';
@@ -21,6 +23,26 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+// Android 전용 Play Store 링크 (iOS는 개발하지 않음)
+const PLAY_STORE_PACKAGE = 'com.oceancode.imagekitapp';
+const PLAY_STORE_MARKET_URL = `market://details?id=${PLAY_STORE_PACKAGE}`;
+const PLAY_STORE_WEB_URL = `https://play.google.com/store/apps/details?id=${PLAY_STORE_PACKAGE}`;
+
+async function openPlayStore(): Promise<void> {
+  try {
+    const canOpenMarket = await Linking.canOpenURL(PLAY_STORE_MARKET_URL);
+    if (canOpenMarket) {
+      await Linking.openURL(PLAY_STORE_MARKET_URL);
+      return;
+    }
+    await Linking.openURL(PLAY_STORE_WEB_URL);
+  } catch {
+    await Linking.openURL(PLAY_STORE_WEB_URL).catch(() => {
+      Alert.alert('오류', '스토어를 열 수 없습니다.');
+    });
+  }
+}
 
 export const SettingsScreen: React.FC = () => {
   const { colors, isDark, toggle } = useTheme();
@@ -93,7 +115,11 @@ export const SettingsScreen: React.FC = () => {
         {/* 구독 관리 */}
         <Text style={[styles.sectionLabel, { color: colors.textDim }]}>구독</Text>
         <Card style={styles.card} noPadding>
-          <TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
+              navigation.navigate('Main', { screen: 'Premium' })
+            }
+          >
             {renderRow(
               'diamond',
               '구독 관리',
@@ -172,7 +198,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Other */}
         <Text style={[styles.sectionLabel, { color: colors.textDim }]}>기타</Text>
         <Card style={styles.card} noPadding>
-          <TouchableOpacity>
+          <TouchableOpacity onPress={openPlayStore}>
             {renderRow('star', '앱 평가하기', <Ionicons name="chevron-forward" size={18} color={colors.textDim} />)}
           </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate('Terms')}>
@@ -181,6 +207,13 @@ export const SettingsScreen: React.FC = () => {
           <TouchableOpacity onPress={() => navigation.navigate('Privacy')}>
             {renderRow('shield-checkmark', '개인정보처리방침', <Ionicons name="chevron-forward" size={18} color={colors.textDim} />)}
           </TouchableOpacity>
+          {renderRow(
+            'information-circle-outline',
+            '앱 버전',
+            <Text style={[styles.rowValue, { color: colors.textDim }]}>
+              {Constants.expoConfig?.version ?? '1.0.0'}
+            </Text>,
+          )}
         </Card>
       </ScrollView>
     </SafeAreaView>
