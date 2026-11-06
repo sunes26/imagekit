@@ -12,6 +12,7 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
 } from 'firebase/firestore';
 import { firestore, isFirebaseConfigured } from '../config/firebase';
@@ -99,4 +100,10 @@ export async function syncPremiumToFirestore(
     premiumPlan,
     updatedAt: serverTimestamp(),
   });
+}
+
+/** 계정 삭제 시 users/{uid} 문서 제거 (이미 없으면 no-op) */
+export async function deleteUserDocument(uid: string): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+  await deleteDoc(userRef(uid));
 }

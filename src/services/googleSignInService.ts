@@ -25,6 +25,7 @@ export class GoogleSignInError extends Error {
 import {
   GoogleSignin,
   statusCodes,
+  isCancelledResponse,
 } from '@react-native-google-signin/google-signin';
 
 let configured = false;
@@ -39,7 +40,12 @@ function ensureConfigured() {
 const nativeGoogleSignIn = async (): Promise<GoogleSignInResult> => {
   ensureConfigured();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  await GoogleSignin.signIn();
+  const response = await GoogleSignin.signIn();
+  if (isCancelledResponse(response)) {
+    throw Object.assign(new Error('Google sign-in cancelled'), {
+      code: statusCodes.SIGN_IN_CANCELLED,
+    });
+  }
   const tokens = await GoogleSignin.getTokens();
   return { idToken: tokens.idToken, accessToken: tokens.accessToken };
 };

@@ -12,6 +12,7 @@ import {
   signInWithEmail,
   signUpWithEmail,
   firebaseSignOut,
+  deleteAccount as deleteAccountService,
   linkPendingCredentialWithPassword,
   type GoogleSignInOutcome,
 } from '../services/authService';
@@ -43,12 +44,15 @@ export interface UseAuthReturn {
     pendingCredential: AuthCredential,
   ) => Promise<void>;
   signOut: () => Promise<void>;
+  /** 재인증 후 계정 영구 삭제. 이메일 계정은 password 필요. 실패 시 DeleteAccountError */
+  deleteAccount: (password?: string) => Promise<void>;
   isGoogleConfigured: boolean;
 }
 
 export function useAuth(): UseAuthReturn {
   const user = useAppStore((s) => s.user);
   const setPremiumStatus = useAppStore((s) => s.setPremiumStatus);
+  const setUser = useAppStore((s) => s.setUser);
 
   const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
     const tokens = await googleSignIn();
@@ -77,6 +81,18 @@ export function useAuth(): UseAuthReturn {
     analyticsService.logEvent(AnalyticsEvents.SIGN_OUT);
   }, [setPremiumStatus]);
 
+  const deleteAccount = useCallback(
+    async (password?: string) => {
+      await deleteAccountService(password);
+      // 계정은 이미 삭제됨 — RevenueCat 로그아웃 실패는 삭제 결과에 영향이 없으므로 무시
+      await purchaseService.logOut().catch(() => {});
+      setUser(null);
+      setPremiumStatus(false, 'free');
+      analyticsService.logEvent(AnalyticsEvents.SIGN_OUT);
+    },
+    [setUser, setPremiumStatus],
+  );
+
   return {
     user,
     isSigningIn: false,
@@ -85,8 +101,10 @@ export function useAuth(): UseAuthReturn {
     signInWithGoogle,
     linkGoogleWithPassword,
     signOut,
+    deleteAccount,
     isGoogleConfigured: isGoogleSignInConfigured(),
   };
 }
 
 export { GoogleSignInError };
+export { DeleteAccountError, getReauthMethod } from '../services/authService';
